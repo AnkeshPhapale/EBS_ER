@@ -994,31 +994,42 @@ html&gt;body{padding:0}&lt;/style&gt;
     #animated-erd .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     #animated-erd button { background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--foreground); padding: 7px 10px; cursor: pointer; }
     #animated-erd button[aria-pressed=&quot;true&quot;] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-    #animated-erd .status { margin: 8px 0 12px; color: var(--muted-foreground); }
+    #animated-erd .hint { margin: 8px 0 12px; color: var(--muted-foreground); }
     #animated-erd svg { display: block; width: 100%; height: auto; min-height: 590px; overflow: visible; }
-    #animated-erd .edge { fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-dasharray: 10 7; animation: erd-flow 1.2s linear infinite; }
+    #animated-erd .edge { fill: none; stroke: var(--muted-foreground); stroke-width: 2; stroke-dasharray: 10 7; animation: erd-flow 1.2s linear infinite, erd-glow 2.6s ease-in-out infinite; }
     #animated-erd .node { stroke: var(--border); stroke-width: 1.5; }
     #animated-erd .dim { fill: var(--secondary); }
     #animated-erd .fact { fill: var(--accent); stroke: var(--primary); stroke-width: 2.5; }
     #animated-erd .label { fill: var(--foreground); font-size: 15px; font-weight: 500; }
     #animated-erd .detail { fill: var(--muted-foreground); font-size: 12px; }
-    #animated-erd .legend { color: var(--muted-foreground); margin-top: 8px; }
+    #animated-erd .node-group { cursor: pointer; transform-box: fill-box; transform-origin: center; animation: erd-float 3.2s ease-in-out infinite; }
+    #animated-erd .node-group:hover .node, #animated-erd .node-group:focus .node, #animated-erd .node-group.selected-node .node { stroke: var(--primary); stroke-width: 3; filter: drop-shadow(0 5px 9px color-mix(in srgb, var(--primary) 36%, transparent)); }
+    #animated-erd .node-group:focus { outline: none; }
+    #animated-erd .inspector { margin-top: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--secondary) 78%, transparent), color-mix(in srgb, var(--accent) 35%, transparent)); animation: erd-inspector-in 420ms ease both; }
+    #animated-erd .inspector h2 { margin: 0; font-size: 16px; }
+    #animated-erd .inspector p { margin: 5px 0 12px; color: var(--muted-foreground); font-size: 12px; }
+    #animated-erd .columns { display: flex; flex-wrap: wrap; gap: 7px; }
+    #animated-erd .column { padding: 5px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--background); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; animation: erd-column-in 360ms ease both; }
     @keyframes erd-flow { to { stroke-dashoffset: -34; } }
-    @media (prefers-reduced-motion: reduce) { #animated-erd .edge { animation: none; } }
+    @keyframes erd-glow { 50% { stroke: var(--primary); stroke-width: 2.8; } }
+    @keyframes erd-float { 50% { transform: translateY(-7px); } }
+    @keyframes erd-inspector-in { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes erd-column-in { from { opacity: 0; transform: translateY(5px) scale(.96); } }
+    @media (prefers-reduced-motion: reduce) { #animated-erd .edge, #animated-erd .node-group, #animated-erd .inspector, #animated-erd .column { animation: none; } }
   &lt;/style&gt;
   &lt;div class=&quot;toolbar&quot; id=&quot;erd-facts&quot; aria-label=&quot;Choose a fact table&quot;&gt;&lt;/div&gt;
-  &lt;div class=&quot;status&quot; id=&quot;erd-status&quot;&gt;&lt;/div&gt;
+  &lt;div class=&quot;hint&quot;&gt;Click a fact or dimension table to view its available ER-model columns.&lt;/div&gt;
   &lt;svg id=&quot;erd-svg&quot; viewBox=&quot;0 0 1000 680&quot; role=&quot;img&quot; aria-labelledby=&quot;erd-title erd-desc&quot;&gt;
     &lt;title id=&quot;erd-title&quot;&gt;Animated EBS ERP fact-to-dimension ER diagram&lt;/title&gt;
     &lt;desc id=&quot;erd-desc&quot;&gt;Select a fact table to animate its populated WID relationships to the surrounding dimensions.&lt;/desc&gt;
   &lt;/svg&gt;
-  &lt;div class=&quot;legend&quot;&gt;Centre: fact table. Surrounding nodes: dimensions. Each line labels &lt;code&gt;fact FK → dimension PK&lt;/code&gt;. Explicitly NULL-populated WIDs are excluded.&lt;/div&gt;
+  &lt;section class=&quot;inspector&quot; id=&quot;erd-inspector&quot; aria-live=&quot;polite&quot;&gt;&lt;/section&gt;
   &lt;script&gt;
     (() =&gt; {
       const root = document.getElementById(&#x27;animated-erd&#x27;);
       const factsEl = document.getElementById(&#x27;erd-facts&#x27;);
       const svg = document.getElementById(&#x27;erd-svg&#x27;);
-      const status = document.getElementById(&#x27;erd-status&#x27;);
+      const inspector = document.getElementById(&#x27;erd-inspector&#x27;);
       const NS = &#x27;http://www.w3.org/2000/svg&#x27;;
       const models = {
         f_gl_journals: [[&#x27;d_ledger&#x27;,&#x27;ledger_wid&#x27;],[&#x27;d_gl_account&#x27;,&#x27;gl_account_wid&#x27;],[&#x27;d_journal_source&#x27;,&#x27;journal_source_wid&#x27;],[&#x27;d_journal_batch&#x27;,&#x27;journal_batch_wid&#x27;],[&#x27;d_mcal_calendar&#x27;,&#x27;mcal_cal_wid&#x27;],[&#x27;d_natural_account&#x27;,&#x27;natural_account_wid&#x27;],[&#x27;d_balancing_segment&#x27;,&#x27;balancing_segment_wid&#x27;],[&#x27;d_cost_center&#x27;,&#x27;cost_center_segment_wid&#x27;],[&#x27;d_supplier&#x27;,&#x27;supplier_wid&#x27;],[&#x27;d_customer_account&#x27;,&#x27;customer_account_wid&#x27;],[&#x27;d_product&#x27;,&#x27;product_wid&#x27;]],
@@ -1034,24 +1045,45 @@ html&gt;body{padding:0}&lt;/style&gt;
         f_ap_dist: [[&#x27;d_supplier&#x27;,&#x27;sup_wid&#x27;],[&#x27;d_supplier_account&#x27;,&#x27;splr_acct_wid&#x27;],[&#x27;d_ledger&#x27;,&#x27;ledger_wid&#x27;],[&#x27;d_gl_account&#x27;,&#x27;gl_account_wid&#x27;],[&#x27;d_organization&#x27;,&#x27;pay_bu_wid&#x27;],[&#x27;d_payment_term&#x27;,&#x27;pay_term_wid&#x27;],[&#x27;d_payment_method&#x27;,&#x27;pay_method_wid&#x27;],[&#x27;d_project&#x27;,&#x27;project_wid&#x27;],[&#x27;d_status&#x27;,&#x27;status_wid&#x27;],[&#x27;d_xact_type&#x27;,&#x27;doc_type_wid&#x27;],[&#x27;d_user&#x27;,&#x27;created_by_wid&#x27;]]
       };
       let selected = &#x27;f_ap_inv_dist&#x27;;
+      let inspected = { name: selected, type: &#x27;fact&#x27; };
       const make = (name, attrs = {}, text = &#x27;&#x27;) =&gt; { const el = document.createElementNS(NS, name); Object.entries(attrs).forEach(([k,v]) =&gt; el.setAttribute(k, v)); if (text) el.textContent = text; return el; };
+      const unique = values =&gt; [...new Set(values)];
+      function inspect(name, type) { inspected = { name, type }; render(); }
+      function renderInspector(rels) {
+        const inbound = rels.filter(([dim]) =&gt; dim === inspected.name).map(([, fk]) =&gt; `${fk} (FK)`);
+        const columns = inspected.type === &#x27;fact&#x27;
+          ? unique([&#x27;dw_key_id (PK)&#x27;, &#x27;dw_key_cd&#x27;, &#x27;dw_datasource_id&#x27;, ...rels.map(([, fk]) =&gt; `${fk} (FK)`), &#x27;created_on&#x27;, &#x27;updated_on&#x27;])
+          : unique([&#x27;dw_key_id (PK)&#x27;, &#x27;dw_key_cd&#x27;, &#x27;dw_datasource_id&#x27;, ...inbound]);
+        inspector.replaceChildren();
+        const title = document.createElement(&#x27;h2&#x27;); title.textContent = `${inspected.name} columns`; inspector.appendChild(title);
+        const note = document.createElement(&#x27;p&#x27;); note.textContent = &#x27;Columns available in this ER model. Click another table to inspect it.&#x27;; inspector.appendChild(note);
+        const list = document.createElement(&#x27;div&#x27;); list.className = &#x27;columns&#x27;;
+        columns.forEach((column, index) =&gt; { const chip = document.createElement(&#x27;span&#x27;); chip.className = &#x27;column&#x27;; chip.style.animationDelay = `${index * 38}ms`; chip.textContent = column; list.appendChild(chip); });
+        inspector.appendChild(list);
+      }
+      function activate(group, name, type) {
+        group.setAttribute(&#x27;role&#x27;, &#x27;button&#x27;); group.setAttribute(&#x27;tabindex&#x27;, &#x27;0&#x27;); group.setAttribute(&#x27;aria-label&#x27;, `Show columns for ${name}`);
+        group.addEventListener(&#x27;click&#x27;, () =&gt; inspect(name, type));
+        group.addEventListener(&#x27;keydown&#x27;, event =&gt; { if (event.key === &#x27;Enter&#x27; || event.key === &#x27; &#x27;) { event.preventDefault(); inspect(name, type); } });
+      }
       function render() {
         factsEl.replaceChildren();
         Object.keys(models).forEach(fact =&gt; {
           const b = document.createElement(&#x27;button&#x27;); b.type = &#x27;button&#x27;; b.textContent = fact; b.setAttribute(&#x27;aria-pressed&#x27;, String(fact === selected));
-          b.addEventListener(&#x27;click&#x27;, () =&gt; { selected = fact; render(); }); factsEl.appendChild(b);
+          b.addEventListener(&#x27;click&#x27;, () =&gt; { selected = fact; inspected = { name: fact, type: &#x27;fact&#x27; }; render(); }); factsEl.appendChild(b);
         });
         svg.replaceChildren(make(&#x27;title&#x27;, {id:&#x27;erd-title&#x27;}, `ER diagram for ${selected}`), make(&#x27;desc&#x27;, {id:&#x27;erd-desc&#x27;}, `${selected} has ${models[selected].length} displayed populated WID relationships.`));
         const cx=500, cy=340, rx=365, ry=245, rels=models[selected];
-        status.textContent = `${selected}: ${rels.length} shown relationships. Explicit NULL-populated WIDs are not shown.`;
+        renderInspector(rels);
         rels.forEach(([dim,fk], i) =&gt; {
           const a=(Math.PI*2*i/rels.length)-Math.PI/2, x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
           const dx=x-cx, dy=y-cy, len=Math.hypot(dx,dy), sx=cx+dx/len*125, sy=cy+dy/len*60, ex=x-dx/len*130, ey=y-dy/len*42;
           const edge=make(&#x27;line&#x27;,{x1:sx,y1:sy,x2:ex,y2:ey,class:&#x27;edge&#x27;}); svg.appendChild(edge);
           const label=make(&#x27;text&#x27;,{x:(sx+ex)/2,y:(sy+ey)/2-5,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;}, `${fk} → dw_key_id`); svg.appendChild(label);
-          const g=make(&#x27;g&#x27;,{style:&#x27;transition: transform 420ms ease&#x27;}); g.appendChild(make(&#x27;rect&#x27;,{x:x-130,y:y-42,width:260,height:84,rx:10,class:&#x27;node dim&#x27;})); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y-10,class:&#x27;label&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},dim)); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y+16,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_id (PK)&#x27;)); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y+34,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},`${fk} (FK)`)); svg.appendChild(g);
+          const active = inspected.type === &#x27;dimension&#x27; &amp;&amp; inspected.name === dim ? &#x27; selected-node&#x27; : &#x27;&#x27;;
+          const g=make(&#x27;g&#x27;,{class:`node-group dim-group${active}`,style:`animation-delay:${i * 120}ms`}); activate(g, dim, &#x27;dimension&#x27;); g.appendChild(make(&#x27;rect&#x27;,{x:x-130,y:y-42,width:260,height:84,rx:10,class:&#x27;node dim&#x27;})); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y-10,class:&#x27;label&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},dim)); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y+16,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_id (PK)&#x27;)); g.appendChild(make(&#x27;text&#x27;,{x:x,y:y+34,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},`${fk} (FK)`)); svg.appendChild(g);
         });
-        const fact=make(&#x27;g&#x27;); fact.appendChild(make(&#x27;rect&#x27;,{x:cx-138,y:cy-64,width:276,height:128,rx:12,class:&#x27;node fact&#x27;})); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy-26,class:&#x27;label&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},selected)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+4,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_id (PK)&#x27;)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+28,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_cd + dw_datasource_id&#x27;)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+50,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;S2G natural / merge key&#x27;)); svg.appendChild(fact);
+        const fact=make(&#x27;g&#x27;,{class:`node-group fact-group${inspected.type === &#x27;fact&#x27; ? &#x27; selected-node&#x27; : &#x27;&#x27;}`}); activate(fact, selected, &#x27;fact&#x27;); fact.appendChild(make(&#x27;rect&#x27;,{x:cx-138,y:cy-64,width:276,height:128,rx:12,class:&#x27;node fact&#x27;})); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy-26,class:&#x27;label&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},selected)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+4,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_id (PK)&#x27;)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+28,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;dw_key_cd + dw_datasource_id&#x27;)); fact.appendChild(make(&#x27;text&#x27;,{x:cx,y:cy+50,class:&#x27;detail&#x27;,&#x27;text-anchor&#x27;:&#x27;middle&#x27;},&#x27;Click to inspect columns&#x27;)); svg.appendChild(fact);
       }
       render();
     })();
